@@ -35,27 +35,38 @@ class ScreenMonitor(ResponseHandler):
             self._task.cancel()
             self._task = None
 
+    def capture_target(self, target) -> str:
+        raw_frame = capture_screen(target_size=target)
+        return to_base64(raw_frame)
+
     async def _loop(self):
         try:
             while True:
-                if self.full:
-                    raw_frame = capture_screen(target_size=None)
-                else:
-                    raw_frame = capture_screen(target_size=(160, 80))
-                b64_string = to_base64(raw_frame)
-
-                req = ScreenRequest(
-                    type="screen_frame",
-                    img_base64=b64_string,
-                    event_id=uuid.uuid4(),
-                )
-                await self.bus.publish(req)
-
+                self._interrupt_event.clear()
                 try:
-                    self._interrupt_event.clear()
+                    if self.full:
+                        current_target = None
+                    else:
+                        current_target = (180, 60)
+                    b64_string = await asyncio.to_thread(
+                        self.capture_target, current_target
+                    )
+
+                    req = ScreenRequest(
+                        type="screen_frame",
+                        img_base64=b64_string,
+                        event_id=uuid.uuid4(),
+                    )
+                    await self.bus.publish(req)
+                except Exception as e:
+                    print(f"Error in capture: {e}")
+                    await asyncio.sleep(1)
+                    continue
+                try:
                     await asyncio.wait_for(
                         self._interrupt_event.wait(), timeout=self.interval.value
                     )
+
                 except asyncio.TimeoutError:
                     pass
         except asyncio.CancelledError:

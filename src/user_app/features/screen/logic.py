@@ -1,14 +1,27 @@
 import base64
+from functools import lru_cache
 import os
 import platform
 import subprocess
+import threading
 from typing import Optional, Tuple
 
 import cv2
 import mss
 import numpy as np
 
+_local = threading.local()
 
+
+def get_resource():
+    res = getattr(_local, "res", None)
+    if res is None:
+        res = mss.mss()
+        _local.res = res
+    return res
+
+
+@lru_cache(maxsize=1)
 def get_primary_wayland_display() -> Optional[str]:
     try:
         proc = subprocess.run(["wlr-randr"], capture_output=True, text=True, check=True)
@@ -24,29 +37,26 @@ def capture_screen(target_size: Optional[Tuple[int, int]] = None) -> np.ndarray:
     system = platform.system().lower()
 
     if system == "windows":
-        with mss.mss() as sct:
-            monitor = sct.monitors[1]
-            sct_img = sct.grab(monitor)
-            raw_bgra = np.array(sct_img)
+        sct = get_resource()
+        monitor = sct.monitors[1]
+        sct_img = sct.grab(monitor)
+        raw_bgra = np.array(sct_img)
 
-            bgr_frame = cv2.cvtColor(raw_bgra, cv2.COLOR_BGRA2BGR)
-            if bgr_frame is None:
-                raise RuntimeError("OpenCV cvtColor вернул None на Windows")
+        bgr_frame = cv2.cvtColor(raw_bgra, cv2.COLOR_BGRA2BGR)
+        if bgr_frame is None:
+            raise RuntimeError("OpenCV cvtColor вернул None на Windows")
 
-            if target_size is None:
-                return bgr_frame
+        if target_size is None:
+            return bgr_frame
 
-            resized_frame = cv2.resize(
-                bgr_frame, target_size, interpolation=cv2.INTER_AREA
-            )
-            if resized_frame is None:
-                raise RuntimeError("OpenCV resize вернул None на Windows")
+        resized_frame = cv2.resize(bgr_frame, target_size, interpolation=cv2.INTER_AREA)
+        if resized_frame is None:
+            raise RuntimeError("OpenCV resize вернул None на Windows")
 
-            return resized_frame
+        return resized_frame
 
     elif system == "linux":
         is_wayland = os.environ.get("XDG_SESSION_TYPE") == "wayland"
-
         if is_wayland:
             display_name = get_primary_wayland_display()
             cmd = (
@@ -58,6 +68,7 @@ def capture_screen(target_size: Optional[Tuple[int, int]] = None) -> np.ndarray:
             try:
                 proc = subprocess.run(cmd, capture_output=True, check=True)
             except Exception as e:
+                get_primary_wayland_display.cache_clear()
                 raise RuntimeError(f"Grim capture failed: {e}")
 
             nparr = np.frombuffer(proc.stdout, np.uint8)
@@ -81,8 +92,8 @@ def capture_screen(target_size: Optional[Tuple[int, int]] = None) -> np.ndarray:
                 raise RuntimeError("OpenCV resize вернул None на Wayland")
 
             return resized_frame
-
-        with mss.mss() as sct:
+        else:
+            sct = get_resource()
             monitor = sct.monitors[1]
             sct_img = sct.grab(monitor)
             raw_bgra = np.array(sct_img)
