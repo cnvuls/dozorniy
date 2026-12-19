@@ -1,13 +1,8 @@
 import asyncio
-import base64
-from ctypes import cast
-from webbrowser import get
-
 import flet as ft
 
 from core.events import AbstractEvent, EventBus, UpdateUserEvent
 from core.events.network import FrameData, PullUserList, PushUserList
-from core.events.other import TelemetryUpdateEvent
 from ui.gui.components.user_item import UserItem
 
 

@@ -22,7 +22,7 @@ class DemonstrationPage(ft.Container):
         self.feature_list = FeatureList(
             self.bus, on_select_feature=self.open_feature_form
         )
-
+        self.is_close: bool = False
         self.log_window = OutputLog(bus=self.bus)
 
         self.menu_container = ft.Container(
@@ -71,14 +71,16 @@ class DemonstrationPage(ft.Container):
 
         self.content = ft.Stack(controls=stack_controls)
 
-    async def close(self, e: ft.ControlEvent | None = None):
-        await self.bus.publish(
-            ScreenRequest(
-                user_id=self.user_id,
-                window_fullscreen=False,
-                frame_time=FrameTimeOption.SLOW,
+    async def close(self, e: ft.ControlEvent | None = None, notify_server: bool = True):
+        self.is_close = True
+        if notify_server:
+            await self.bus.publish(
+                ScreenRequest(
+                    user_id=self.user_id,
+                    window_fullscreen=False,
+                    frame_time=FrameTimeOption.SLOW,
+                )
             )
-        )
         page = e.page if e else self.page
         if isinstance(page, ft.Page):
             page.go("/")
@@ -121,10 +123,10 @@ class DemonstrationPage(ft.Container):
 
     async def close_demo(self, event: UpdateUserEvent):
         if event.user_id == self.user_id and event.action == "disconnect":
-            await self.close()
+            await self.close(notify_server=False)
 
     async def update_frame(self, event: FrameData):
-        if event.user_id == self.user_id:
+        if event.user_id == self.user_id and not self.is_close:
             b64_str = base64.b64encode(event.base64_img).decode("utf-8")
             self.demo.src = b64_str
             self.demo.update()
