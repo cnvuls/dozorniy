@@ -1,4 +1,5 @@
 import asyncio
+import time
 import uuid
 
 from core.events import ConnectedEvent, DisconnectedEvent, EventBus
@@ -35,12 +36,22 @@ class ScreenMonitor(ResponseHandler):
             self._task.cancel()
             self._task = None
 
-    def capture_target(self, target) -> str:
+    def capture_target(self, target) -> tuple[str, float, float]:
+        framestart = time.perf_counter()
         raw_frame = capture_screen(target_size=target)
-        return to_base64(raw_frame)
+        frameend = time.perf_counter()
+
+        base1 = time.perf_counter()
+        b64 = to_base64(raw_frame)
+        base2 = time.perf_counter()
+
+        return (b64, (frameend - framestart) * 1000, (base2 - base1) * 1000)
 
     async def _loop(self):
         try:
+            window_start = time.perf_counter()
+            frames = capture = decode = kb = 0
+
             while True:
                 self._interrupt_event.clear()
                 try:
@@ -48,7 +59,7 @@ class ScreenMonitor(ResponseHandler):
                         current_target = None
                     else:
                         current_target = (180, 60)
-                    b64_string = await asyncio.to_thread(
+                    b64_string, frame_ms, base_ms = await asyncio.to_thread(
                         self.capture_target, current_target
                     )
 
@@ -58,8 +69,19 @@ class ScreenMonitor(ResponseHandler):
                         event_id=uuid.uuid4(),
                     )
                     await self.bus.publish(req)
+                    frames += 1
+                    kb += len(b64_string) / 1024
+                    capture += frame_ms
+                    decode += base_ms
+                    elapsed = time.perf_counter() - window_start
+                    if elapsed >= 2.0:
+                        print(
+                            f"mode: {'FULL' if not current_target else 'MIN'}; capture: {capture / frames}; decode: {decode / frames}; fps:{frames / elapsed}; kb {kb / frames}"
+                        )
+                        capture = kb = decode = frames = 0
+                        window_start = time.perf_counter()
                 except Exception as e:
-                    print(f"Error in capture: {e}")
+                    print(f"Error: {e}")
                     await asyncio.sleep(1)
                     continue
                 try:
