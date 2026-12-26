@@ -127,7 +127,6 @@ class WebSocketConnection(ConnectionBase):
 
     async def main_loop(self):
         self._stop_event = asyncio.Event()
-
         async with serve(
             self.handler_client, self.host, self.port, ping_timeout=10
         ) as server:

@@ -1,4 +1,5 @@
 import asyncio
+from connection.discovery import Discovery
 import os
 from dataclasses import dataclass
 
@@ -25,7 +26,7 @@ FEATURES_PACKAGE = "features"
 class ServerApp:
     def __init__(self, config: ServerConfig):
         self.config = config
-
+        self.discovery = Discovery(port=config.port)
         self.bus = EventBus()
         self.dispatcher = ResponseDispatcher(self.bus)
         self.request_dispatcher = RequestDispatcher(self.bus)
@@ -83,15 +84,21 @@ class ServerApp:
         self.bus.subscribe(ServerConnection, self._handle_server_toggle)
     
     async def _run_server(self):
+        discovery_task = None
         try:
+
+            discovery_task = asyncio.create_task(asyncio.to_thread(self.discovery.main))
             await self.server.main()
         except asyncio.CancelledError:
             raise
         except Exception as e:
             await self.bus.publish(ErrorLogEvent(text=str(e), source="main"))
         finally:
+            self.discovery.stop()
             self._server_task = None
             
+            if discovery_task:
+                await discovery_task
 
 
 

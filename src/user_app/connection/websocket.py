@@ -6,6 +6,7 @@ from typing import Optional
 
 import websockets
 
+from connection import discovery
 from connection.abstracts import ConnectionBase
 from core.events import (
     ConnectedEvent,
@@ -45,14 +46,19 @@ class WebsocketConnection(ConnectionBase):
         await self.bus.publish(ReceiveMessage(text=data))
 
     async def main_loop(self) -> None:
+        print("start")
         while True:
             try:
-                async with websockets.connect(f"ws://{self.ip}:{self.port}") as sock:
+                data = await asyncio.to_thread(discovery.ClientDiscovery().main)
+                if data is None:
+                    await asyncio.sleep(self.reconnect_delay)
+                    continue
+                else:
+                    ip, port = data
+                async with websockets.connect(f"ws://{ip}:{port}") as sock:
                     self.socket = sock
                     await sock.send(f"{self.name}")
-                    self.logger.info(
-                        "Соединение установлено с %s:%s", self.ip, self.port
-                    )
+                    self.logger.info("Соединение установлено с %s:%s", ip, port)
                     await self.bus.publish(ConnectedEvent())
                     try:
                         async for raw in sock:

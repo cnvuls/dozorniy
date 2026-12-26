@@ -29,15 +29,16 @@ class ClientDiscovery:
                 data, server = clientSocket.recvfrom(1024)
                 data = data.decode()
                 data = json.loads(data)
+                if not isinstance(data, dict):
+                    return None
                 if (
                     data.get("app") == "dozorniy"
                     and data.get("cmd") == "discovery"
                     and data.get("room") == self.room
                 ):
-                    print(data["room"], server)
+                    ws_port = data.get("ws_port")
+                    if isinstance(ws_port, int) and not isinstance(ws_port, bool):
+                        return (server[0], int(data["ws_port"]))
+
             except (TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as e:
-                print(f"Error: {e}")
-
-
-if __name__ == "__main__":
-    ClientDiscovery().main()
+                return None
