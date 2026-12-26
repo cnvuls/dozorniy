@@ -29,8 +29,8 @@ Source: "agent.env.example"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdo
 
 [Run]
 ; Запуск при входе любого пользователя в живой сессии (Session 1+), чтобы работал mss
-Filename: "{sys}\schtasks.exe"; Parameters: /Create /TN "DozorniyAgent" /TR "\"{app}\DozorniyAgent.exe\"" /SC ONLOGON /RL LIMITED /F; Flags: runhidden
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /TN ""DozorniyAgent"" /TR ""\""{app}\DozorniyAgent.exe\"""" /SC ONLOGON /RL LIMITED /F"; Flags: runhidden
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /F /IM DozorniyAgent.exe"; Flags: runhidden; RunOnceId: "KillDozorniyAgent"
-Filename: "{sys}\schtasks.exe"; Parameters: /Delete /TN "DozorniyAgent" /F; Flags: runhidden; RunOnceId: "DelDozorniyAgentTask"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""DozorniyAgent"" /F"; Flags: runhidden; RunOnceId: "DelDozorniyAgentTask"
