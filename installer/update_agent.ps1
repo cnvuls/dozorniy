@@ -7,8 +7,11 @@
 
 $ErrorActionPreference = "Stop"
 
-# Убираем возможный ведущий символ "v" (например v1.0.1 -> 1.0.1)
+# Убираем возможный ведущий символ "v" (например v1.0.1 -> 1.0.1) и строго валидируем формат
 $CleanVersion = $Version.Trim().TrimStart("v")
+if ($CleanVersion -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Некорректный формат версии: '$Version' (ожидается X.Y.Z)"
+}
 $DownloadUrl = "https://github.com/$Repo/releases/download/v$CleanVersion/DozorniyAgent-Setup.exe"
 $TempInstaller = Join-Path $env:TEMP "DozorniyAgent-Setup-$CleanVersion.exe"
 

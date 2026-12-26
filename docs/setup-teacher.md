@@ -73,14 +73,19 @@ VERSION=1.0.0
   Workflow `.github/workflows/build-windows.yml` соберёт `DozorniyServer-Setup.exe` и `DozorniyAgent-Setup.exe` на `windows-latest` и прикрепит их к релизу `v1.0.1`.
 - **Вручную без тега:** вкладка **Actions → Build Windows Installers → Run workflow**, укажи версию (файлы появятся в Artifacts).
 
-### Тихое обновление (или откат) агента на конкретную версию
-Вместе с агентом устанавливается скрипт `C:\Program Files\DozorniyAgent\update_agent.ps1`. Он скачивает `DozorniyAgent-Setup.exe` нужного релиза с GitHub и запускает его в тихом режиме (`/VERYSILENT`), **не затирая `.env`**:
+### Автообновление при старте ПК (GitHub Releases `latest`)
+При установке агента автоматически создаётся вторая задача Планировщика **`DozorniyAgentUpdater`** (от имени `SYSTEM`, триггер `At startup` — до входа учеников):
+- запускает `C:\Program Files\DozorniyAgent\check_update.ps1`;
+- сверяет локальный `version.txt` (обновляется при каждой установке) с последним опубликованным релизом на GitHub (`releases/latest`), проверяя строгий формат `X.Y.Z` и наличие `DozorniyAgent-Setup.exe`;
+- если версия отличается — вызывает `update_agent.ps1` и тихо обновляет агент, **не затирая `.env`**;
+- журнал работы пишется в `C:\Program Files\DozorniyAgent\update.log` (если интернета нет, задача тихо записывает ошибку и не мешает загрузке ПК).
 
+### Ручное тихое обновление (или откат) на конкретную версию
 ```powershell
 powershell -ExecutionPolicy Bypass -File "C:\Program Files\DozorniyAgent\update_agent.ps1" -Version 1.0.1
 ```
 
-> Запускать нужно из-под **`Adm`** (или через задачу Планировщика от **`SYSTEM`**): обычная ученическая учётка не имеет прав записи в `C:\Program Files\DozorniyAgent\`.
+> Запускать вручную нужно из-под **`Adm`**: обычная ученическая учётка не имеет прав записи в `C:\Program Files\DozorniyAgent\`.
 
 ---
 

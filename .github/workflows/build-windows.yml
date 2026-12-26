@@ -73,6 +73,7 @@ jobs:
             choco install innosetup -y --no-progress
           }
           New-Item -ItemType Directory -Force -Path dist_installers | Out-Null
+          Set-Content -Path "installer/version.txt" -Value $env:APP_VERSION -NoNewline -Encoding ASCII
           & $iscc "/DAppVersion=$env:APP_VERSION" "installer/server.iss"
           & $iscc "/DAppVersion=$env:APP_VERSION" "installer/agent.iss"
 
