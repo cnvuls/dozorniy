@@ -9,10 +9,10 @@ class DiscoveryConfig:
 
 
 class ClientDiscovery:
-    def __init__(self, port: int = 8888):
+    def __init__(self, room: str = "default", port: int = 8888):
         self.config = DiscoveryConfig()
         self.port = port
-        self.room = self.config.room
+        self.room = room
 
     def sendtoserver(self):
         data = {"app": "dozorniy", "room": self.room, "cmd": "discovery"}
@@ -38,7 +38,7 @@ class ClientDiscovery:
                 ):
                     ws_port = data.get("ws_port")
                     if isinstance(ws_port, int) and not isinstance(ws_port, bool):
-                        return (server[0], int(data["ws_port"]))
+                        return (server[0], ws_port)
 
             except (TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as e:
                 return None

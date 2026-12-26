@@ -25,6 +25,7 @@ class WebsocketConnection(ConnectionBase):
         ip: str,
         name: str,
         reconnect_delay: float = 3.0,
+        room: str = "default",
     ) -> None:
         super().__init__(bus, port, ip, name)
         self.bus = bus
@@ -34,6 +35,7 @@ class WebsocketConnection(ConnectionBase):
         self.reconnect_delay = reconnect_delay
         self.logger = logging.getLogger("client.connection")
         self.socket: Optional[websockets.ClientConnection] = None
+        self.room = room
         self.bus.subscribe(SendMessage, self.send_message)
 
     async def send_message(self, event: SendMessage) -> None:
@@ -46,15 +48,19 @@ class WebsocketConnection(ConnectionBase):
         await self.bus.publish(ReceiveMessage(text=data))
 
     async def main_loop(self) -> None:
-        print("start")
         while True:
             try:
-                data = await asyncio.to_thread(discovery.ClientDiscovery().main)
-                if data is None:
-                    await asyncio.sleep(self.reconnect_delay)
-                    continue
+                if self.ip.strip().lower() in ("", "none", "auto"):
+                    data = await asyncio.to_thread(
+                        discovery.ClientDiscovery(room=self.room).main
+                    )
+                    if data is None:
+                        await asyncio.sleep(self.reconnect_delay)
+                        continue
+                    else:
+                        ip, port = data
                 else:
-                    ip, port = data
+                    ip, port = (self.ip, self.port)
                 async with websockets.connect(f"ws://{ip}:{port}") as sock:
                     self.socket = sock
                     await sock.send(f"{self.name}")

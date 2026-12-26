@@ -9,9 +9,9 @@ class ConfigDiscovery:
 
 
 class Discovery:
-    def __init__(self, port: int = 8888):
-        self.config = ConfigDiscovery()
-        self.room = self.config.room
+    def __init__(self, port: int = 8888, room: str = "default"):
+        self.config = ConfigDiscovery(room=room)
+        self.room = room
         self.port: int = port
         self._running = False
 
@@ -22,7 +22,7 @@ class Discovery:
         data = {
             "app": "dozorniy",
             "cmd": "discovery",
-            "room": self.config.room,
+            "room": self.room,
             "ws_port": self.port,
             "version": "1.0.0",
         }

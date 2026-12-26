@@ -1,0 +1,94 @@
+name: Build Windows Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия релиза (без префикса v, например 1.0.0)"
+        required: true
+        default: "1.0.0"
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Resolve app version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $ver = $env:GITHUB_REF_NAME.TrimStart("v")
+          } else {
+            $ver = "${{ inputs.version }}".TrimStart("v")
+          }
+          if ([string]::IsNullOrWhiteSpace($ver)) {
+            $ver = "1.0.0"
+          }
+          echo "APP_VERSION=$ver" >> $env:GITHUB_ENV
+          echo "Resolved version: $ver"
+
+      - name: Build DozorniyServer (main_app)
+        working-directory: src/main_app
+        shell: pwsh
+        run: |
+          uv sync
+          uv run pyinstaller --noconfirm --clean --onedir --windowed `
+            --name DozorniyServer `
+            --paths . `
+            --collect-submodules features `
+            --add-data "features;features" `
+            --collect-all flet `
+            main.py
+
+      - name: Build DozorniyAgent (user_app)
+        working-directory: src/user_app
+        shell: pwsh
+        run: |
+          uv sync
+          uv run --with pyinstaller pyinstaller --noconfirm --clean --onedir --windowed `
+            --name DozorniyAgent `
+            --paths . `
+            --collect-submodules features `
+            --add-data "features;features" `
+            main.py
+
+      - name: Build Inno Setup installers
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          New-Item -ItemType Directory -Force -Path dist_installers | Out-Null
+          & $iscc "/DAppVersion=$env:APP_VERSION" "installer/server.iss"
+          & $iscc "/DAppVersion=$env:APP_VERSION" "installer/agent.iss"
+
+      - name: Upload installers as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dozorniy-Windows-${{ env.APP_VERSION }}
+          path: |
+            dist_installers/DozorniyServer-Setup.exe
+            dist_installers/DozorniyAgent-Setup.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist_installers/DozorniyServer-Setup.exe
+            dist_installers/DozorniyAgent-Setup.exe
+          generate_release_notes: true

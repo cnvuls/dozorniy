@@ -1,9 +1,10 @@
 import asyncio
 from connection.discovery import Discovery
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from connection.web_socket import WebSocketConnection
+from core.config import env_config
 from core.dispatcher import RequestDispatcher, ResponseDispatcher
 from core.events import ConsoleLogEvent, EventBus, ErrorLogEvent
 from core.loader import autodiscover_features
@@ -17,6 +18,7 @@ from ui.gui_factory import GuiFactory
 class ServerConfig:
     host: str = "0.0.0.0"
     port: int = 8888
+    room: str = field(default_factory=lambda: env_config.ROOM)
 
 
 FEATURES_PATH = os.path.join(os.path.dirname(__file__), "features")
@@ -26,7 +28,7 @@ FEATURES_PACKAGE = "features"
 class ServerApp:
     def __init__(self, config: ServerConfig):
         self.config = config
-        self.discovery = Discovery(port=config.port)
+        self.discovery = Discovery(port=config.port, room=config.room)
         self.bus = EventBus()
         self.dispatcher = ResponseDispatcher(self.bus)
         self.request_dispatcher = RequestDispatcher(self.bus)
@@ -111,6 +113,10 @@ class ServerApp:
         finally:
             if self._server_task and not self._server_task.done():
                 await self.server.stop()
+                try:
+                    await self._server_task
+                except asyncio.CancelledError:
+                    pass
 
 
 async def main():

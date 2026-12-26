@@ -18,6 +18,11 @@ typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
 
+[tool.pyright]
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
 [tool.mypy]
 python_executable = ".venv/bin/python"
 mypy_path = "."

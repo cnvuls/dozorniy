@@ -21,6 +21,7 @@ class ClientApp:
             ip=config.SERVER_HOST,
             name=config.AGENT_NAME,
             reconnect_delay=config.RECONNECT_DELAY,
+            room=config.ROOM,
         )
 
     def _init_layers(self):
