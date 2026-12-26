@@ -6,6 +6,7 @@ from typing import Optional
 
 import websockets
 
+from features.screen.logic import is_interactive_session_active
 from connection import discovery
 from connection.abstracts import ConnectionBase
 from core.events import (
@@ -47,8 +48,18 @@ class WebsocketConnection(ConnectionBase):
     async def receive_message(self, data: str) -> None:
         await self.bus.publish(ReceiveMessage(text=data))
 
+    async def _watch_session(self, sock):
+        while True:
+            await asyncio.sleep(1.5)
+            if not is_interactive_session_active():
+                await sock.close()
+                break
+
     async def main_loop(self) -> None:
         while True:
+            if not is_interactive_session_active():
+                await asyncio.sleep(1.5)
+                continue
             try:
                 if self.ip.strip().lower() in ("", "none", "auto"):
                     data = await asyncio.to_thread(
@@ -62,7 +73,9 @@ class WebsocketConnection(ConnectionBase):
                 else:
                     ip, port = (self.ip, self.port)
                 async with websockets.connect(f"ws://{ip}:{port}") as sock:
+                    watch_task = asyncio.create_task(self._watch_session(sock))
                     self.socket = sock
+
                     await sock.send(f"{self.name}")
                     self.logger.info("Соединение установлено с %s:%s", ip, port)
                     await self.bus.publish(ConnectedEvent())
@@ -70,6 +83,7 @@ class WebsocketConnection(ConnectionBase):
                         async for raw in sock:
                             await self.receive_message(str(raw))
                     finally:
+                        watch_task.cancel()
                         self.socket = None
                         await self.bus.publish(DisconnectedEvent())
             except Exception as exc:
