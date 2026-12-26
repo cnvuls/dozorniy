@@ -1,4 +1,6 @@
 import base64
+import sys
+import ctypes
 from functools import lru_cache
 import os
 import platform
@@ -33,10 +35,58 @@ def get_primary_wayland_display() -> Optional[str]:
     return None
 
 
+class SessionInactiveError(RuntimeError):
+    pass
+
+
+def is_interactive_session_active() -> bool:
+    if sys.platform != "win32":
+        return True
+
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetCurrentProcessId.restype = ctypes.c_uint32
+    kernel32.ProcessIdToSessionId.argtypes = [
+        ctypes.c_uint32,
+        ctypes.POINTER(ctypes.c_uint32),
+    ]
+    kernel32.ProcessIdToSessionId.restype = ctypes.c_int
+    kernel32.WTSGetActiveConsoleSessionId.restype = ctypes.c_uint32
+
+    pid_user = kernel32.GetCurrentProcessId()
+    session_id = ctypes.c_uint32(0)
+    ok = kernel32.ProcessIdToSessionId(pid_user, ctypes.byref(session_id))
+    if not ok:
+        return False
+
+    active_id = kernel32.WTSGetActiveConsoleSessionId()
+    if active_id == 0xFFFFFFFF or session_id.value != active_id:
+        return False
+
+    user32 = ctypes.windll.user32
+    user32.OpenInputDesktop.argtypes = [
+        ctypes.c_uint32,
+        ctypes.c_int,
+        ctypes.c_uint32,
+    ]
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    user32.CloseDesktop.argtypes = [ctypes.c_void_p]
+    user32.CloseDesktop.restype = ctypes.c_int
+
+    desktop_switchdesktop = 0x0100
+    hdesk = user32.OpenInputDesktop(0, False, desktop_switchdesktop)
+    if not hdesk:
+        return False
+
+    user32.CloseDesktop(hdesk)
+    return True
+
+
 def capture_screen(target_size: Optional[Tuple[int, int]] = None) -> np.ndarray:
     system = platform.system().lower()
 
     if system == "windows":
+        if not is_interactive_session_active():
+            raise SessionInactiveError("Windows session is inactive or locked")
         sct = get_resource()
         monitor = sct.monitors[1]
         sct_img = sct.grab(monitor)

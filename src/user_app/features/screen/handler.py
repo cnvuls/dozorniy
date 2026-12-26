@@ -5,7 +5,7 @@ import uuid
 from core.events import ConnectedEvent, DisconnectedEvent, EventBus
 from core.registry import FeatureRegistry
 from core.responses.base import ResponseHandler
-from features.screen.logic import capture_screen, to_base64
+from features.screen.logic import SessionInactiveError, capture_screen, to_base64
 from features.screen.request import ScreenRequest
 from features.screen.response import FrameTimeOption, ScreenResponse
 
@@ -80,6 +80,9 @@ class ScreenMonitor(ResponseHandler):
                         )
                         capture = kb = decode = frames = 0
                         window_start = time.perf_counter()
+                except SessionInactiveError:
+                    await asyncio.sleep(1.5)
+                    continue
                 except Exception as e:
                     print(f"Error: {e}")
                     await asyncio.sleep(1)
