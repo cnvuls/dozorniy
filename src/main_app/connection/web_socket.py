@@ -34,7 +34,7 @@ class GetInitialUsersEvent(AbstractEvent):
 
 
 class WebSocketConnection(ConnectionBase):
-    def __init__(self, bus: EventBus) -> None:
+    def __init__(self, bus: EventBus, host: str = "0.0.0.0", port: int = 8888) -> None:
         self._clients: Dict[int, dict] = {}
         self.bus = bus
         self._server_instance = None
@@ -42,6 +42,8 @@ class WebSocketConnection(ConnectionBase):
         self.counter = cnt(1)
         self.bus.subscribe(SendingCommand, self.send_message)
         self.bus.subscribe(PullUserList, self.push_userlist)
+        self.host = host
+        self.port = port
 
     async def send_message(self, event: SendingCommand) -> None:
         try:
@@ -124,18 +126,17 @@ class WebSocketConnection(ConnectionBase):
                 await self.unregister_client(client_id)
 
     async def main_loop(self):
-        host = None
-        port = 8888
         self._stop_event = asyncio.Event()
 
-        await self.bus.publish(
-            InfoLogEvent(
-                text=f"Server is activated on ws://{get_local_ip()}:{port}\nServer host: {socket.gethostname()}.local",
-                source="websocket",
+        async with serve(
+            self.handler_client, self.host, self.port, ping_timeout=10
+        ) as server:
+            await self.bus.publish(
+                InfoLogEvent(
+                    text=f"Server is activated on {self.host}:{self.port}\nip:{get_local_ip()}",
+                    source="websocket",
+                )
             )
-        )
-
-        async with serve(self.handler_client, host, port, ping_timeout=10) as server:
             self._server_instance = server
             await self._stop_event.wait()
 

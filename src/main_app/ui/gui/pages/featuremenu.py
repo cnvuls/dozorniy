@@ -30,8 +30,11 @@ class CommandDialog(ft.AlertDialog):
         else:
             self.content = self.feature_list
 
-    async def close_dialog(self, e: ft.ControlEvent):
-        e.page.pop_dialog()
+    async def close_dialog(self, e: ft.ControlEvent | None = None):
+        if e:
+            e.page.pop_dialog()
+        else:
+            self.page.pop_dialog()
 
     async def open_feature_form(self, meta: FeatureMeta):
         from ui.gui.components.feature_form import FeatureForm
@@ -44,6 +47,9 @@ class CommandDialog(ft.AlertDialog):
 
         self.update()
 
-    async def restore_list(self):
+    async def restore_list(self, e: ft.ControlEvent | None = None):
         self.content = self.feature_list
-        self.update()
+        if e:
+            e.page.update()
+        else:
+            self.update()

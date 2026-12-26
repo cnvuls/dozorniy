@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from connection.web_socket import WebSocketConnection
 from core.dispatcher import RequestDispatcher, ResponseDispatcher
-from core.events import ConsoleLogEvent, EventBus
+from core.events import ConsoleLogEvent, EventBus, ErrorLogEvent
 from core.loader import autodiscover_features
 from core.registry import FeatureRegistry
 from core.services.feature_service import FeatureService
@@ -30,7 +30,7 @@ class ServerApp:
         self.dispatcher = ResponseDispatcher(self.bus)
         self.request_dispatcher = RequestDispatcher(self.bus)
         self.gui = GuiFactory.create_object(bus=self.bus)
-        self.server = WebSocketConnection(self.bus)
+        self.server = WebSocketConnection(self.bus, config.host, config.port)
         self._server_task: asyncio.Task | None = None
         self._load_and_setup_features()
         self.feature_service = FeatureService(self.bus)
@@ -53,18 +53,18 @@ class ServerApp:
         if event.data:
             if self._server_task is None or self._server_task.done():
                 await self.bus.publish(
-                    ConsoleLogEvent(
-                        text="🚀 [SYSTEM]: Запуск сервера...", source="main"
-                    )
-                )
-                self._server_task = asyncio.create_task(self.server.main())
+                        ConsoleLogEvent(
+                            text="🚀 [SYSTEM]: Запуск сервера...", source="main"
+                            )
+                        )
+                self._server_task = asyncio.create_task(self._run_server())
         else:
             if self._server_task and not self._server_task.done():
                 await self.bus.publish(
-                    ConsoleLogEvent(
-                        text="🛑 [SYSTEM]: Остановка сервера...", source="main"
-                    )
-                )
+                        ConsoleLogEvent(
+                            text="🛑 [SYSTEM]: Остановка сервера...", source="main"
+                            )
+                        )
                 await self.server.stop()
 
                 try:
@@ -74,13 +74,26 @@ class ServerApp:
                 finally:
                     self._server_task = None
                     await self.bus.publish(
-                        ConsoleLogEvent(
-                            text="✅ [SYSTEM]: Сервер успешно остановлен", source="main"
-                        )
-                    )
+                            ConsoleLogEvent(
+                                text="✅ [SYSTEM]: Сервер успешно остановлен", source="main"
+                                )
+                            )
 
     def _setup_server_subscriptions(self):
         self.bus.subscribe(ServerConnection, self._handle_server_toggle)
+    
+    async def _run_server(self):
+        try:
+            await self.server.main()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            await self.bus.publish(ErrorLogEvent(text=str(e), source="main"))
+        finally:
+            self._server_task = None
+            
+
+
 
     async def run(self):
         print("--- 🛡️ ПОДГОТОВКА ЗАПУСКА DOZORNIY ---")
