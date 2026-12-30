@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 
 from connection.web_socket import WebSocketConnection
-from core.config import env_config
+from core.config.config import env_config
 from core.dispatcher import RequestDispatcher, ResponseDispatcher
 from core.events import ConsoleLogEvent, EventBus, ErrorLogEvent
 from core.loader import autodiscover_features
@@ -56,18 +56,18 @@ class ServerApp:
         if event.data:
             if self._server_task is None or self._server_task.done():
                 await self.bus.publish(
-                        ConsoleLogEvent(
-                            text="🚀 [SYSTEM]: Запуск сервера...", source="main"
-                            )
-                        )
+                    ConsoleLogEvent(
+                        text="🚀 [SYSTEM]: Запуск сервера...", source="main"
+                    )
+                )
                 self._server_task = asyncio.create_task(self._run_server())
         else:
             if self._server_task and not self._server_task.done():
                 await self.bus.publish(
-                        ConsoleLogEvent(
-                            text="🛑 [SYSTEM]: Остановка сервера...", source="main"
-                            )
-                        )
+                    ConsoleLogEvent(
+                        text="🛑 [SYSTEM]: Остановка сервера...", source="main"
+                    )
+                )
                 await self.server.stop()
 
                 try:
@@ -77,18 +77,17 @@ class ServerApp:
                 finally:
                     self._server_task = None
                     await self.bus.publish(
-                            ConsoleLogEvent(
-                                text="✅ [SYSTEM]: Сервер успешно остановлен", source="main"
-                                )
-                            )
+                        ConsoleLogEvent(
+                            text="✅ [SYSTEM]: Сервер успешно остановлен", source="main"
+                        )
+                    )
 
     def _setup_server_subscriptions(self):
         self.bus.subscribe(ServerConnection, self._handle_server_toggle)
-    
+
     async def _run_server(self):
         discovery_task = None
         try:
-
             discovery_task = asyncio.create_task(asyncio.to_thread(self.discovery.main))
             await self.server.main()
         except asyncio.CancelledError:
@@ -98,11 +97,9 @@ class ServerApp:
         finally:
             self.discovery.stop()
             self._server_task = None
-            
+
             if discovery_task:
                 await discovery_task
-
-
 
     async def run(self):
         print("--- 🛡️ ПОДГОТОВКА ЗАПУСКА DOZORNIY ---")
